@@ -1,5 +1,8 @@
 pandas>=2.0
 pypdf>=4.0
 
-# 仅 eval/run_eval.py --api 需要
+# 在线 demo（Gradio / Hugging Face Spaces）
+gradio>=4.0
+
+# 仅 eval/run_eval.py --api 需要（可选，接真模型升级用）
 # openai>=1.0

@@ -133,7 +133,10 @@ echo $?
 - `api_fastapi.py` / `api.py` —— POST /ask 单端点（FastAPI / 零依赖标准库双实现）
 - `DEMO-3min.md` / `ARCHITECTURE.md` / `CONTRIBUTION.md` —— 面试演示脚本 / 架构图 / 个人贡献说明
 - `eval/docs/` —— 三份公开监管语料（随仓库分发，可一键重建 chunks）
-- `requirements.txt` —— 依赖：pandas、pypdf（`--api` 模式另需 openai）
+- `nl2sql/` —— 智能问数（语义层 + 判定闭环 + 规则生成 SQL + 评测 + 3 分钟演示）
+- `app.py` —— Gradio 在线 demo 入口（部署 HF Spaces，见 `DEPLOY.md`）
+- `DEPLOY.md` —— 在线 demo 部署指南（拿到可放简历的公开链接）
+- `requirements.txt` —— 依赖：pandas、pypdf、gradio（在线 demo）；`--api` 模式另需 openai
 
 ## 后续路线
 
@@ -141,4 +144,20 @@ echo $?
 
 评测侧下一步：向量检索 + 查询改写补齐跨文档召回（依据：recall@3 6/9，3 道未命中全在跨文档/版本冲突）· 无答案题加相关性下限（依据：12 个失败案例实证）。
 
-> 最后更新：2026-11-18（交付包收口：50 题评测 + RAG 四类判定闭环 + /ask HTTP 端点 + 3 分钟演示 + 架构图 + 个人贡献说明 + 公开语料入库可一键复现；判定行为对齐 76.0%，非答案正确率）。
+### 第四个项目：智能问数 · 带判定闭环（`nl2sql/` + `app.py`）2026-11-23 新增
+
+前面三个解决「非结构化文档问答」，这个解决「结构化数据问数」——自然语言 → 判定 → SQL → 执行 → 结果质检。两个合起来覆盖 AI 落地两条主线。
+
+**核心不是"能生成 SQL"，是"生成前拦得住、生成后信得过"**：把 RAG 的判定闭环迁移到 Text2SQL——五类判定（可答 / 无法匹配拒答 / 敏感越权拒绝 / 歧义需澄清 / 口径冲突转人工）、口径外置的语义层、结果质量校验、15 题评测。
+
+| 产物 | 内容 | 真实结果 |
+| --- | --- | --- |
+| `nl2sql/schema.py` | 语义层：术语/指标口径/字段别名/禁查/歧义/显式 join 路径 | 口径外置，改口径只改一处 |
+| `nl2sql/engine.py` | 五类判定 + 规则生成 SQL + 执行 + 结果质检，判定逻辑单一真相源 | 6 条 demo 全分支实测通过 |
+| `nl2sql/eval.py` | 15 题标注集评测 | 判定对齐 100% / SQL 命中 100%（**自证清白有水分，见 README 边界**） |
+| `app.py` | Gradio Web demo，可部署到 Hugging Face Spaces 拿在线链接 | 本地 HTTP 200 已验证 |
+| `nl2sql/DEMO-3min.md` | 3 分钟演示脚本 + 追问速答 | — |
+
+**在线 demo 部署**：见 `DEPLOY.md`（HF Spaces + Gradio，免费、不休眠、git push 部署）。
+
+> 最后更新：2026-11-23（新增第四个项目：智能问数带判定闭环 + Gradio 在线 demo 部署方案；前三个项目交付包见上方 11-18 收口说明）。
