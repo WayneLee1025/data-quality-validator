@@ -61,9 +61,12 @@ def decide(question: str) -> tuple[str, str]:
 
 # ---------- SQL 生成层（规则兜底，零依赖） ----------
 
-def _pick_metric(q: str) -> tuple[str, str] | None:
-    """挑一个指标口径。返回 (term, definition)。"""
-    hits = [t for t in S.TERMS if t in q]
+def _pick_metric(q: str) -> tuple[str, dict] | None:
+    """从可执行的聚合口径中选择指标。返回 (term, definition)。"""
+    hits = [
+        term for term, definition in S.TERMS.items()
+        if term in q and definition["type"] in ("metric", "filter+metric") and definition.get("sql")
+    ]
     if not hits:
         return None
     # 长词优先（"存入金额" 优于 "金额"），避免短词抢先

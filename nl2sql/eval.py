@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""评测：15 题标注集 → 判定对齐率 + SQL 命中率 + 逐条归因。
+"""评测：15 题判定与 SQL 结构，以及匹配合成样本时的黄金数值断言。
 
 对齐 rag/closure_eval.py 的方法论：量"行为是否对齐预期"，不吹"答案正确率"。
 判定对齐 = verdict 命中；SQL 命中 = 生成 SQL 含预期关键字（仅 answered 题）。
@@ -10,6 +10,9 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import json
+import math
 import pathlib
 import sys
 
@@ -24,8 +27,32 @@ def load_cases() -> list[dict]:
         return list(csv.DictReader(f))
 
 
+def load_result_expectations() -> dict[str, int | float]:
+    with open(HERE / "result_expectations.json", encoding="utf-8") as f:
+        golden = json.load(f)
+    try:
+        for name, expected_digest in golden["fixture_sha256"].items():
+            digest = hashlib.sha256()
+            with open(E.DATA_DIR / name, "rb") as f:
+                for chunk in iter(lambda: f.read(65536), b""):
+                    digest.update(chunk)
+            if digest.hexdigest() != expected_digest:
+                return {}
+    except OSError:
+        return {}
+    return golden["expected_results"]
+
+
+def result_matches(actual: object, expected: int | float) -> bool:
+    if isinstance(actual, bool) or not isinstance(actual, (int, float)):
+        return False
+    return math.isfinite(actual) and math.isclose(actual, expected, rel_tol=0.0, abs_tol=1e-9)
+
+
 def run_eval() -> dict:
     cases = load_cases()
+    expected_results = load_result_expectations()
+    actual_results = {}
     correct_verdict = 0
     correct_sql = 0
     answered_cnt = 0
@@ -33,6 +60,8 @@ def run_eval() -> dict:
 
     for i, c in enumerate(cases, 1):
         r = E.answer(c["question"], execute=True)
+        if c["question"] in expected_results:
+            actual_results[c["question"]] = r.get("answer")
         v_ok = r["verdict"] == c["expect_verdict"]
         correct_verdict += int(v_ok)
 
@@ -41,12 +70,8 @@ def run_eval() -> dict:
             answered_cnt += 1
             gen = r.get("generation") or {}
             sql = gen.get("sql", "")
-            s_ok = c["expect_sql_contains"] in sql if c["expect_sql_contains"] else True
+            s_ok = bool(gen.get("ok") and not r.get("error") and c["expect_sql_contains"] in sql)
             correct_sql += int(s_ok)
-            # 执行错误也算失败
-            if r.get("error"):
-                s_ok = False
-                correct_sql -= 1
 
         if not v_ok or s_ok is False:
             failures.append({
@@ -59,13 +84,21 @@ def run_eval() -> dict:
                 "reason": r["reason"],
             })
 
+    result_failures = {
+        question: (expected, actual_results.get(question))
+        for question, expected in expected_results.items()
+        if not result_matches(actual_results.get(question), expected)
+    }
     total = len(cases)
     return {
         "total": total,
-        "verdict_accuracy": round(correct_verdict / total * 100, 1),
+        "verdict_accuracy": round(correct_verdict / total * 100, 1) if total else 0,
         "sql_accuracy": round(correct_sql / answered_cnt * 100, 1) if answered_cnt else 0,
         "answered_cnt": answered_cnt,
         "failures": failures,
+        "result_asserted_cnt": len(expected_results),
+        "result_correct_cnt": len(expected_results) - len(result_failures),
+        "result_failures": result_failures,
     }
 
 
@@ -86,7 +119,14 @@ def main() -> None:
             if f["expect_sql"]:
                 print(f"    SQL期望含={f['expect_sql']!r}  实际SQL={f['got_sql']!r}")
             print(f"    原因={f['reason']}")
-    print("\n边界：这是'判定行为+SQL结构'对齐率，不是答案正确率；样本小、换业务口径须重标。")
+    asserted = r["result_asserted_cnt"]
+    if asserted:
+        correct = r["result_correct_cnt"]
+        print(f"黄金数值断言：{correct}/{asserted}（{correct / asserted:.1%}）")
+        for question, (expected, actual) in r["result_failures"].items():
+            print(f"    {question} | 期望={expected!r} 实际={actual!r}")
+    else:
+        print("黄金数值断言：未运行（CSV 指纹与验收合成样本不匹配或无法读取）")
 
 
 if __name__ == "__main__":

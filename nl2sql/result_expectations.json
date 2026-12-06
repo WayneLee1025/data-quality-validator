@@ -1,0 +1,15 @@
+{
+  "fixture_sha256": {
+    "acct.csv": "d59f0fda24ee6ff2e1045cb11359d85dc34682c3326f48c2f51b36c57f96b501",
+    "cust.csv": "0328e6001c8f35204229de9faba4b91c3d65bef6fdc33787b0c00dc899ec8ffd",
+    "txn.csv": "778afae7da37a134a74e14e05c4e151771fa872f9e70702170a27b59c3017acc"
+  },
+  "expected_results": {
+    "客户数有多少": 3,
+    "平均余额是多少": 275.0,
+    "交易笔数是多少": 4,
+    "存入金额合计": 500.0,
+    "正常客户的账户数": 3,
+    "冻结账户数": 1
+  }
+}
